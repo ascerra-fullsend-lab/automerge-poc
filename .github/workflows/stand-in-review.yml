@@ -44,6 +44,12 @@ jobs:
           for label in ready-for-merge requires-manual-review risk%2Flow risk%2Fmoderate risk%2Fhigh; do
             gh api -X DELETE "repos/$repo/issues/$PR/labels/$label" >/dev/null 2>&1 || true
           done
+          # Like a real review agent, withdraw its own earlier request for changes before a new verdict.
+          # GitHub blocks a merge while a request for changes from a reviewer with write access stands.
+          for id in $(gh api "repos/$repo/pulls/$PR/reviews?per_page=100" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and .state == "CHANGES_REQUESTED") | .id'); do
+            gh api -X PUT "repos/$repo/pulls/$PR/reviews/$id/dismissals" -f message="Replaced by a newer review." >/dev/null
+          done
           case "$VERDICT" in
             approve)         event=APPROVE;          opening="Verdict: approve. ";         outcome=ready-for-merge ;;
             request-changes) event=REQUEST_CHANGES;  opening="Verdict: request changes. "; outcome= ;;
