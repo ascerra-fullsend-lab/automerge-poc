@@ -86,7 +86,7 @@ python3 policy/gate.py --repo $R --pr NUMBER                # print the table, c
 
 ## Results
 
-Run on 3 December 2026. Every pull request was opened by the code-agent stand-in, with auto-merge switched on.
+Run on 3 December 2026 (UTC). Every pull request was opened by the code-agent stand-in, with auto-merge switched on.
 No person approved any of them.
 
 | Pull request | Case | What happened |
@@ -100,4 +100,5 @@ No person approved any of them.
 | #15 | review agent says high risk | Held. Small and low risk: 6 changed lines (limit 400), risk/high |
 | #17 | review agent not trusted right now | Held. Review agent is trusted right now: 187 of 200 approvals judged right (93.5%); the floor is 99% (test input, not a real measurement) |
 | #19 | a push after the approval, before the queue | Held. Review agent approved this exact commit: approved on `1e19770`, head is `609f58c` |
-| #21 | a file with a code owner | The pull request author is the code owner of this file, and GitHub did not ask for another code owner. It merged through the agent door. |
+| #21 | a file with a code owner | The pull request author is the code owner of this file, and GitHub did not ask for another code owner. It merged through the agent door. The check has read the code-owner file itself since then; #25 is the same kind of change again. |
+| #25 | a file with a code owner, after the fix | Held. No protected path touched: `.gitignore` (code owner: @ascerra); Review agent is trusted right now: 187 of 200 approvals judged right (93.5%); the floor is 99% (test input, not a real measurement) |
