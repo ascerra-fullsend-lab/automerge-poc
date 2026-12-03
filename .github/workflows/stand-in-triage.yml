@@ -1,0 +1,19 @@
+# Stand-in for the triage agent: marks an issue as ready for the code agent.
+name: stand-in triage agent
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
+permissions: {}
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: ${{ inputs.issue }}
+    steps:
+      - run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -f "labels[]=ready-to-code" --jq '.[].name'

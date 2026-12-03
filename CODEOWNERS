@@ -1,0 +1,13 @@
+# A person must approve every change unless a later line says otherwise.
+*            @ascerra
+
+# No owner on these paths: a pull request that touches only these needs no code-owner approval.
+# The merge-policy check decides whether it may merge without a person.
+/app/
+/tests/
+/docs/
+
+# The rules themselves always need a person. Keep these lines last.
+/.github/    @ascerra
+/policy/     @ascerra
+/CODEOWNERS  @ascerra

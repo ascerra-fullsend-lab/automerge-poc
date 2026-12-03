@@ -1,0 +1,57 @@
+# Stand-in for the review agent, so this repository needs no model and no extra app.
+# A real review agent posts its own review; this posts the verdict it is told to post.
+name: stand-in review agent
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      verdict:
+        description: What the review agent decided
+        required: true
+        type: choice
+        options: [approve, request-changes, needs-a-person]
+      risk:
+        description: Risk label to put on the pull request
+        default: risk/low
+        type: choice
+        options: [risk/low, risk/moderate, risk/high]
+      note:
+        description: Review text
+        default: Stand-in review.
+permissions: {}
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ inputs.pr }}
+      VERDICT: ${{ inputs.verdict }}
+      RISK: ${{ inputs.risk }}
+      NOTE: ${{ inputs.note }}
+    steps:
+      - name: Post the verdict
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          head=$(gh api "repos/$repo/pulls/$PR" --jq .head.sha)
+          for label in ready-for-merge requires-manual-review risk%2Flow risk%2Fmoderate risk%2Fhigh; do
+            gh api -X DELETE "repos/$repo/issues/$PR/labels/$label" >/dev/null 2>&1 || true
+          done
+          case "$VERDICT" in
+            approve)         event=APPROVE;          outcome=ready-for-merge ;;
+            request-changes) event=REQUEST_CHANGES;  outcome= ;;
+            needs-a-person)  event=COMMENT;          outcome=requires-manual-review ;;
+          esac
+          gh api -X POST "repos/$repo/pulls/$PR/reviews" -f commit_id="$head" -f event="$event" -f body="$NOTE" --jq .html_url
+          gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=$RISK" >/dev/null
+          if [ -n "$outcome" ]; then gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=$outcome" >/dev/null; fi
+      - name: Ask for the merge policy check again
+        # Changes made with the workflow token do not start other workflows, so ask for it by name.
+        run: gh workflow run merge-policy.yml -R "$GITHUB_REPOSITORY" -f pr="$PR"
