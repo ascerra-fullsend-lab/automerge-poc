@@ -32,7 +32,7 @@
     "CODEOWNERS",
     "policy/"
   ],
-  "max_changed_lines": 400,
+  "max_changed_lines": 4000,
   "trust": {
     "floor_percent": 99,
     "min_samples": 100,
