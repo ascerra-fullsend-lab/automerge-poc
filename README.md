@@ -14,7 +14,7 @@ that shows which conditions held and which did not.
 | File | What it does |
 |---|---|
 | [`policy/ruleset.json`](policy/ruleset.json) | The branch rules on `main`: changes arrive by pull request only, nobody can bypass, code owners must approve their paths, review threads must be resolved, two checks are required (`ci` and `merge-policy`), and merges go through the merge queue. The number of required approvals is 0, because the `merge-policy` check decides when a person's approval is needed. |
-| [`CODEOWNERS`](CODEOWNERS) | Every path has an owner except `app/`, `tests/`, `docs/` and this README. A pull request that touches only those needs no code-owner approval. Everything else, including the rules themselves, needs a person. |
+| [`CODEOWNERS`](CODEOWNERS) | Every path has an owner except `app/`, `tests/`, `docs/` and this README. A pull request that touches only those can merge without a person. Everything else, including the rules themselves, needs a person. The `merge-policy` check reads this file itself, because GitHub's code-owner rule did not hold a pull request whose author owns the file ([#21](https://github.com/ascerra-fullsend-lab/automerge-poc/pull/21)). |
 | [`policy/gate.py`](policy/gate.py), [`policy/automerge.json`](policy/automerge.json) | The one extra check. It reads the pull request through the API and reports `merge-policy`. |
 | [`.github/workflows/merge-policy.yml`](.github/workflows/merge-policy.yml) | Runs the check from the default branch, on every change to a pull request and again on the exact commit in the merge queue. |
 | [`.github/workflows/pull-request-changed.yml`](.github/workflows/pull-request-changed.yml) | An empty workflow whose only job is to tell `merge-policy` that a pull request changed. |
@@ -33,15 +33,16 @@ This is the normal way to merge and it keeps working.
 |---|---|
 | Opened by the code agent | The door is for agent work only. A person cannot use it to skip review of their own change. |
 | Every commit written by an agent | The same reason: one commit from anyone else and a person has to look. |
-| Review agent approved this exact commit | An approval of an older commit says nothing about what was pushed after it. |
+| Review agent approved this exact commit | An approval of an older commit says nothing about what was pushed after it. GitHub carries an approval over to a newer commit when the change itself stays the same (a rebase, a merge from `main`, an empty commit). |
 | No person objected | A request for changes or a `hold` label from a person always wins. |
 | A trusted person asked for it | The pull request closes one issue. A trusted person wrote that issue and triage marked it ready, or a person with write access marked it ready. Nobody on the internet can steer a change into `main` by writing an issue. |
-| No protected path touched | The rules, the workflows and the code-owner file never go through this door. |
+| No protected path touched | The rules, the workflows and every path that has a code owner never go through this door. |
 | Small and low risk | A size limit, and a risk label that the review agent set. |
 | Review agent is trusted right now | A measured share of the review agent's approvals that were right, with a floor, a minimum number of samples and a maximum age. An old or missing measurement closes the door. |
 | Auto-merge is switched on | One repository variable turns the door off for everyone. |
 
-GitHub's own rules check the rest: green checks, resolved threads, code owners and the merge queue.
+GitHub's own rules check the rest: green checks, resolved threads and the merge queue. GitHub's
+code-owner rule is switched on as well, but nothing here depends on it.
 The pull request is set to merge automatically when it is opened; the rules decide when that happens.
 
 ## Stand-ins used here
@@ -63,6 +64,11 @@ No model runs in this repository.
 - "Written by an agent" reads the author recorded on each commit. Signed commits would make that
   stronger.
 - The link from a pull request to its issue is read from the pull request text.
+- GitHub's code-owner rule held none of the pull requests here. The account that plays the code
+  agent owns every path, and the rules ask for zero approvals; this test cannot tell which of the
+  two is the reason.
+- The check reads the code-owner patterns GitHub documents. A line it cannot read counts as owning
+  everything, so a person has to look.
 - The people door needs a second person with write access, which this repository does not have.
 - Changing the rules themselves needs a second person too. Here an administrator switches the rules
   off for that one push. Doing so also cancels pending automatic merges on open pull requests.

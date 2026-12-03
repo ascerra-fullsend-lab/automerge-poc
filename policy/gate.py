@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """merge-policy: decide whether a pull request may merge without a person approving it.
 
-GitHub's branch rules already enforce green checks, resolved threads, code owners for protected
-paths, the merge queue and the removal of stale approvals. This script adds only what those rules
-cannot say, and reports the result as one required check named `merge-policy`.
+GitHub's branch rules already enforce green checks, resolved threads, the merge queue and the
+removal of stale approvals. This script adds only what those rules cannot say, and reports the
+result as one required check named `merge-policy`.
 
 A pull request passes through one of two doors:
   people door  - a person with write access (not the author) approved the current head commit
@@ -18,6 +18,7 @@ Usage:
 Reads through `gh api` with the token in the environment. Standard library only.
 """
 import argparse
+import base64
 import datetime
 import json
 import os
@@ -67,17 +68,74 @@ def can_write(repo, who):
     return perm.get("permission") in WRITE_LEVELS
 
 
-def label_setters(repo, number):
+def timeline(repo, number):
+    return pages(f"repos/{repo}/issues/{number}/timeline")
+
+
+def label_setters(events):
     """Who put each label on, from the timeline. Anyone with triage access can set a label, so a
     label only counts below when the right identity set it."""
     setters = {}
-    for e in pages(f"repos/{repo}/issues/{number}/timeline"):
+    for e in events:
         name = (e.get("label") or {}).get("name")
         if e.get("event") == "labeled":
             setters[name] = login(e.get("actor"))
         elif e.get("event") == "unlabeled":
             setters.pop(name, None)
     return setters
+
+
+def owner_pattern(pattern):
+    """One pattern from the code-owner file as a regular expression, or None when this check cannot
+    read it. Follows the rules GitHub documents: a slash at the start or in the middle ties the
+    pattern to the root, a trailing slash means a folder and everything in it, `dir/*` means the
+    files directly in `dir`, and any other match covers a file or a whole folder."""
+    if pattern.startswith("!") or "[" in pattern or "\\" in pattern:
+        return None
+    tied_to_root = "/" in pattern.rstrip("/")
+    body = pattern.strip("/")
+    out, i = "", 0
+    while i < len(body):
+        if body.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif body.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif body[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif body[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(body[i]), i + 1
+    end = "/.*" if pattern.endswith("/") else "" if body.endswith("/*") else "(?:/.*)?"
+    return re.compile("^" + ("" if tied_to_root else "(?:.*/)?") + out + end + "$")
+
+
+def code_owner_rules(repo, ref):
+    """The code-owner file on the base branch, as (pattern, owners) in file order. GitHub uses the
+    first file it finds in `.github/`, the root, then `docs/`."""
+    for where in (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"):
+        found = gh(f"repos/{repo}/contents/{where}?ref={ref}", ok_fail=True)
+        if found and found.get("content"):
+            rules = []
+            for line in base64.b64decode(found["content"]).decode("utf-8", "replace").splitlines():
+                parts = line.split(" #")[0].split()
+                if parts and not parts[0].startswith("#"):
+                    rules.append((parts[0], parts[1:]))
+            return rules
+    return []
+
+
+def code_owners(path, rules):
+    """Who owns a path: the last line that matches wins, and a line with no owner means nobody.
+    A line this check cannot read counts as owning everything, so a person has to look."""
+    owners = []
+    for pattern, names in rules:
+        rx = owner_pattern(pattern)
+        if rx is None:
+            owners = [f"an unreadable line (`{pattern}`)"]
+        elif rx.match(path):
+            owners = names
+    return owners
 
 
 def latest_verdicts(reviews, reviewer=None, comment_verdicts=None):
@@ -106,7 +164,7 @@ def evaluate(repo, number, policy, env):
     labels = {l["name"] for l in pr["labels"]}
     reviewer = policy["review_agent"]
     verdicts = latest_verdicts(reviews, reviewer, policy.get("review_agent_comment_verdicts"))
-    setters = label_setters(repo, number)
+    setters = label_setters(timeline(repo, number))
     agents = set(policy["code_agents"])
     rows = []
 
@@ -158,10 +216,17 @@ def evaluate(repo, number, policy, env):
     row("A trusted person asked for it", asked[0], asked[1])
 
     limit_hit = len(files) >= 3000
-    paths = [x for f in files for x in (f["filename"], f.get("previous_filename")) if x]
-    touched = sorted({x for x in paths if any(x.startswith(p) for p in policy["protected_paths"])})
+    paths = sorted({x for f in files for x in (f["filename"], f.get("previous_filename")) if x})
+    owner_rules = code_owner_rules(repo, pr["base"]["ref"])
+    touched = []
+    for x in paths:
+        if any(x.startswith(p) for p in policy["protected_paths"]):
+            touched.append(f"`{x}`")
+        elif code_owners(x, owner_rules):
+            touched.append(f"`{x}` (code owner: {', '.join(code_owners(x, owner_rules))})")
     row("No protected path touched", files and not touched and not limit_hit,
-        plural(len(files), "file") if not touched else ", ".join(touched[:4]))
+        plural(len(files), "file") + ", none protected and none with a code owner" if not touched
+        else ", ".join(touched[:4]))
 
     size = pr["additions"] + pr["deletions"]
     risk = sorted(l for l in labels if l.startswith("risk/"))
@@ -204,7 +269,7 @@ def requester(repo, pr, policy):
         return False, f"#{n} is not an issue"
     who, assoc = login(issue["user"]), (issue.get("author_association") or "NONE")
     ready = policy["ready_to_code_label"]
-    setter = label_setters(repo, n).get(ready)
+    setter = label_setters(timeline(repo, n)).get(ready)
     if ready not in {l["name"] for l in issue["labels"]} or setter is None:
         return False, f"issue #{n} is not marked `{ready}`"
     if setter not in policy["triage_agents"]:
@@ -246,8 +311,8 @@ def table(result):
     for r in result["rows"]:
         lines.append(f"| {r['name']} | {'pass' if r['ok'] else 'not met'} | {r['detail']} |")
     lines += ["", "A pull request may also merge when a person with write access approves the current "
-              "commit. GitHub's own branch rules check the rest: green checks, resolved threads, "
-              "code owners for protected paths and the merge queue."]
+              "commit. GitHub's own branch rules check the rest: green checks, resolved threads "
+              "and the merge queue."]
     return "\n".join(lines)
 
 
