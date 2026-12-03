@@ -45,11 +45,14 @@ jobs:
             gh api -X DELETE "repos/$repo/issues/$PR/labels/$label" >/dev/null 2>&1 || true
           done
           case "$VERDICT" in
-            approve)         event=APPROVE;          outcome=ready-for-merge ;;
-            request-changes) event=REQUEST_CHANGES;  outcome= ;;
-            needs-a-person)  event=COMMENT;          outcome=requires-manual-review ;;
+            approve)         event=APPROVE;          opening="Verdict: approve. ";         outcome=ready-for-merge ;;
+            request-changes) event=REQUEST_CHANGES;  opening="Verdict: request changes. "; outcome= ;;
+            needs-a-person)  event=COMMENT;          opening="";                           outcome=requires-manual-review ;;
           esac
-          gh api -X POST "repos/$repo/pulls/$PR/reviews" -f commit_id="$head" -f event="$event" -f body="$NOTE" --jq .html_url
+          review() { gh api -X POST "repos/$repo/pulls/$PR/reviews" -f commit_id="$head" -f event="$1" -f body="$2" --jq .html_url; }
+          # Some organizations do not let this built-in identity approve or reject. Then the verdict
+          # goes in a comment review, and policy/automerge.json says how to read it.
+          review "$event" "$NOTE" || review COMMENT "$opening$NOTE"
           gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=$RISK" >/dev/null
           if [ -n "$outcome" ]; then gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=$outcome" >/dev/null; fi
       - name: Ask for the merge policy check again

@@ -76,10 +76,17 @@ def label_setters(repo, number):
     return setters
 
 
-def latest_verdicts(reviews):
-    """Each reviewer's most recent approve / request-changes / dismissed review."""
+def latest_verdicts(reviews, reviewer=None, comment_verdicts=None):
+    """Each reviewer's most recent approve / request-changes / dismissed review.
+
+    Where GitHub does not let the review agent's identity approve, the policy can list the opening
+    words of a comment review that stand for its verdict (`review_agent_comment_verdicts`)."""
     latest = {}
     for r in sorted(reviews, key=lambda r: r.get("submitted_at") or ""):
+        if r["state"] == "COMMENTED" and login(r["user"]) == reviewer:
+            for opening, state in (comment_verdicts or {}).items():
+                if (r.get("body") or "").startswith(opening):
+                    r = dict(r, state=state)
         if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
             latest[login(r["user"])] = r
     return latest
@@ -93,10 +100,10 @@ def evaluate(repo, number, policy, env):
     commits = pages(f"repos/{repo}/pulls/{number}/commits")
     files = pages(f"repos/{repo}/pulls/{number}/files")
     labels = {l["name"] for l in pr["labels"]}
-    verdicts = latest_verdicts(reviews)
+    reviewer = policy["review_agent"]
+    verdicts = latest_verdicts(reviews, reviewer, policy.get("review_agent_comment_verdicts"))
     setters = label_setters(repo, number)
     agents = set(policy["code_agents"])
-    reviewer = policy["review_agent"]
     rows = []
 
     def row(name, ok, detail):

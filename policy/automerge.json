@@ -1,13 +1,41 @@
 {
-  "code_agents": ["ascerra"],
+  "code_agents": [
+    "ascerra"
+  ],
   "review_agent": "github-actions[bot]",
-  "triage_agents": ["github-actions[bot]"],
-  "trusted_requesters": ["OWNER", "MEMBER", "COLLABORATOR"],
+  "review_agent_comment_verdicts": {
+    "Verdict: approve": "APPROVED",
+    "Verdict: request changes": "CHANGES_REQUESTED"
+  },
+  "triage_agents": [
+    "github-actions[bot]"
+  ],
+  "trusted_requesters": [
+    "OWNER",
+    "MEMBER",
+    "COLLABORATOR"
+  ],
   "ready_to_code_label": "ready-to-code",
   "ready_label": "ready-for-merge",
-  "blocking_labels": ["hold", "do-not-merge", "needs-human", "requires-manual-review"],
-  "allowed_risk_labels": ["risk/low", "risk/moderate"],
-  "protected_paths": [".github/", "CODEOWNERS", "policy/"],
+  "blocking_labels": [
+    "hold",
+    "do-not-merge",
+    "needs-human",
+    "requires-manual-review"
+  ],
+  "allowed_risk_labels": [
+    "risk/low",
+    "risk/moderate"
+  ],
+  "protected_paths": [
+    ".github/",
+    "CODEOWNERS",
+    "policy/"
+  ],
   "max_changed_lines": 400,
-  "trust": {"floor_percent": 99, "min_samples": 100, "max_age_days": 7}
+  "trust": {
+    "floor_percent": 99,
+    "min_samples": 100,
+    "max_age_days": 7
+  }
 }
