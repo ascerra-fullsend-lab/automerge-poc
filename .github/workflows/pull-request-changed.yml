@@ -1,0 +1,16 @@
+# Runs on every change to a pull request that the merge policy cares about. It does nothing and holds
+# no permissions. It exists so that merge-policy hears about the change: GitHub starts merge-policy
+# from the default branch when this finishes (a `workflow_run`), so the policy itself never runs
+# from a pull request's own copy of the files.
+name: pull-request-changed
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions: {}
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "The merge-policy workflow checks this pull request next."

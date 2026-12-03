@@ -3,11 +3,11 @@
 # the policy from the default branch, so a pull request cannot change the rules it is judged by.
 name: merge-policy
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review, converted_to_draft]
   workflow_run:
-    # A review was submitted or dismissed (see review-submitted.yml).
-    workflows: [review-submitted]
+    # Something about a pull request changed (see pull-request-changed.yml). GitHub blocks the
+    # `pull_request_target` trigger on public repositories by default, so this uses the two-step
+    # form instead: an empty workflow on the pull request, then this one from the default branch.
+    workflows: [pull-request-changed]
     types: [completed]
   merge_group:
   workflow_dispatch:
@@ -18,7 +18,7 @@ on:
 permissions: {}
 concurrency:
   # One run at a time for each pull request, whatever started it, so an older answer never lands last.
-  group: merge-policy-${{ github.event.pull_request.number || inputs.pr || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch || github.event.merge_group.head_sha }}
+  group: merge-policy-${{ inputs.pr || github.event.workflow_run.pull_requests[0].number || github.event.workflow_run.head_branch || github.event.merge_group.head_sha }}
   cancel-in-progress: true
 jobs:
   evaluate:
@@ -35,9 +35,9 @@ jobs:
       REVIEW_TRUST_TOTAL: ${{ vars.REVIEW_TRUST_TOTAL }}
       REVIEW_TRUST_UPDATED: ${{ vars.REVIEW_TRUST_UPDATED }}
       REVIEW_TRUST_SOURCE: ${{ vars.REVIEW_TRUST_SOURCE }}
-      PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-      REVIEWED_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
-      REVIEWED_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      PR_NUMBER: ${{ inputs.pr }}
+      CHANGED_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+      CHANGED_BRANCH: ${{ github.event.workflow_run.head_branch }}
       QUEUE_REF: ${{ github.event.merge_group.head_ref }}
       QUEUE_SHA: ${{ github.event.merge_group.head_sha }}
     steps:
@@ -49,10 +49,10 @@ jobs:
         if: github.event_name != 'merge_group'
         run: |
           number="$PR_NUMBER"
-          if [ -z "$number" ] && [ -n "$REVIEWED_BRANCH" ]; then
-            # After a review, find the pull request by its branch (this also works for a fork).
+          if [ -z "$number" ]; then
+            # Find the pull request by its branch (this also works for a fork).
             number=$(gh api -X GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
-              -f head="$REVIEWED_OWNER:$REVIEWED_BRANCH" --jq '.[0].number // empty')
+              -f head="$CHANGED_OWNER:$CHANGED_BRANCH" --jq '.[0].number // empty')
           fi
           [ -n "$number" ] || { echo "No open pull request to check."; exit 0; }
           python3 policy/gate.py --repo "$GITHUB_REPOSITORY" --pr "$number" --post
