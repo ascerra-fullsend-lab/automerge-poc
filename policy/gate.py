@@ -54,6 +54,10 @@ def pages(path, cap=30):
     return rows
 
 
+def plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 def login(user):
     return (user or {}).get("login")
 
@@ -133,7 +137,7 @@ def evaluate(repo, number, policy, env):
         if a not in agents or (m not in agents and m != "web-flow"):
             strangers.append(f"{c['sha'][:7]} by {a or 'an unknown author'}")
     row("Every commit written by an agent", commits and not strangers,
-        f"{len(commits)} commits" if not strangers else "; ".join(strangers[:4]))
+        plural(len(commits), "commit") if not strangers else "; ".join(strangers[:4]))
 
     rv = verdicts.get(reviewer)
     approved_head = bool(rv and rv["state"] == "APPROVED" and rv["commit_id"] == head)
@@ -157,7 +161,7 @@ def evaluate(repo, number, policy, env):
     paths = [x for f in files for x in (f["filename"], f.get("previous_filename")) if x]
     touched = sorted({x for x in paths if any(x.startswith(p) for p in policy["protected_paths"])})
     row("No protected path touched", files and not touched and not limit_hit,
-        f"{len(files)} files" if not touched else ", ".join(touched[:4]))
+        plural(len(files), "file") if not touched else ", ".join(touched[:4]))
 
     size = pr["additions"] + pr["deletions"]
     risk = sorted(l for l in labels if l.startswith("risk/"))
