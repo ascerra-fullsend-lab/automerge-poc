@@ -14,6 +14,10 @@ class GreetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             greet("Ada", "xx")
 
+    def test_empty_name(self):
+        with self.assertRaises(ValueError):
+            greet("")
+
 
 if __name__ == "__main__":
     unittest.main()

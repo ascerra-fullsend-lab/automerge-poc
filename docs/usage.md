@@ -8,3 +8,5 @@ greet("Ada", "fr")   # "Bonjour, Ada!"
 ```
 
 Supported languages: `en`, `fr`.
+
+An empty name raises `ValueError`, the same as an unknown language.
