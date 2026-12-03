@@ -6,6 +6,7 @@
 /app/
 /tests/
 /docs/
+/README.md
 
 # The rules themselves always need a person. Keep these lines last.
 /.github/    @ascerra
