@@ -92,7 +92,7 @@ No person approved any of them.
 | Pull request | Case | What happened |
 |---|---|---|
 | #4 | everything in order | Merged by itself, 82 seconds after the review stand-in approved. |
-| #6 | touches the rules | Held. No protected path touched: policy/automerge.json |
+| #6 | touches the rules | Held. No protected path touched: `policy/automerge.json` |
 | #8 | a push after the approval | A commit pushed while the pull request sat in the merge queue was refused by GitHub (GH006, protected branch update failed). The approved commit merged; the extra commit never reached main. |
 | #10 | a commit from someone else | Held. Every commit written by an agent: dd129a9 by an unknown author |
 | #11 | nobody asked for it | Held. A trusted person asked for it: it closes no issue |
@@ -101,4 +101,4 @@ No person approved any of them.
 | #17 | review agent not trusted right now | Held. Review agent is trusted right now: 187 of 200 approvals judged right (93.5%); the floor is 99% (test input, not a real measurement) |
 | #19 | a push after the approval, before the queue | Held. Review agent approved this exact commit: approved on `1e19770`, head is `609f58c` |
 | #21 | a file with a code owner | The pull request author is the code owner of this file, and GitHub did not ask for another code owner. It merged through the agent door. The check has read the code-owner file itself since then; #25 is the same kind of change again. |
-| #25 | a file with a code owner, after the fix | Held. No protected path touched: `.gitignore` (code owner: @ascerra); Review agent is trusted right now: 187 of 200 approvals judged right (93.5%); the floor is 99% (test input, not a real measurement) |
+| #25 | a file with a code owner, after the fix | Held. No protected path touched: `.gitignore` (code owner: @ascerra) |
